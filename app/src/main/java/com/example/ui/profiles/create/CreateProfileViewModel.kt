@@ -389,6 +389,11 @@ class CreateProfileViewModel(
     recalculateConsistency()
   }
 
+  fun setUserAgent(ua: String) {
+    _uiState.update { it.copy(userAgent = ua, privacyPreset = PrivacyPreset.CUSTOM) }
+    recalculateConsistency()
+  }
+
   fun regenerateEntropy() {
     val state = _uiState.value
     val country = getActiveCountry()

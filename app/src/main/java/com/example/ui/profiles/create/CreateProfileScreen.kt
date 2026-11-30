@@ -91,6 +91,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.fingerprint.FingerprintGenerator
 import com.example.data.local.entity.ProfileEntity
 import com.example.ui.common.OsIconBadge
 import com.example.ui.common.RiskScoreBadge
@@ -1047,6 +1048,70 @@ fun CreateProfileScreen(
               checked = uiState.virtualCameraEnabled,
               onCheckedChange = { viewModel.setVirtualCamera(it) },
               testTag = "privacy_virtual_camera_switch"
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+              text = "Custom User-Agent & Spoofing Menu",
+              fontWeight = FontWeight.Bold,
+              fontSize = 13.sp,
+              color = PhantomGreen
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+              text = "Define and select custom User-Agent strings for this profile to further enhance fingerprint spoofing.",
+              fontSize = 11.sp,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val uaPresets = listOf<Pair<String, String>>(
+              Pair("Chrome Win", FingerprintGenerator.generateUserAgent("Windows")),
+              Pair("Chrome Mac", FingerprintGenerator.generateUserAgent("macOS")),
+              Pair("Chrome Linux", FingerprintGenerator.generateUserAgent("Linux")),
+              Pair("Safari iOS", FingerprintGenerator.generateUserAgent("iOS")),
+              Pair("Android Pixel", FingerprintGenerator.generateUserAgent("Android"))
+            )
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              uaPresets.forEach { (label, uaStr) ->
+                FilterChip(
+                  selected = uiState.userAgent == uaStr,
+                  onClick = { viewModel.setUserAgent(uaStr) },
+                  label = { Text(label, fontSize = 11.sp) },
+                  shape = RoundedCornerShape(8.dp),
+                  colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = PhantomGreen.copy(alpha = 0.2f),
+                    selectedLabelColor = PhantomGreen
+                  ),
+                  modifier = Modifier.testTag("ua_preset_$label")
+                )
+              }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedTextField(
+              value = uiState.userAgent,
+              onValueChange = { viewModel.setUserAgent(it) },
+              label = { Text("Custom User-Agent String") },
+              placeholder = { Text("Mozilla/5.0 ...") },
+              minLines = 2,
+              maxLines = 4,
+              shape = RoundedCornerShape(10.dp),
+              colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = PhantomGreen,
+                cursorColor = PhantomGreen
+              ),
+              modifier = Modifier
+                .fillMaxWidth()
+                .testTag("custom_user_agent_input")
             )
 
             Spacer(modifier = Modifier.height(16.dp))
