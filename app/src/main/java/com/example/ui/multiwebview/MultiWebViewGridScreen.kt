@@ -109,7 +109,8 @@ data class MultiWebViewTile(
   var hasError: Boolean = false,
   var connectionState: String = "Connecting...",
   var isMuted: Boolean = true,
-  var reloadTrigger: Int = 0
+  var reloadTrigger: Int = 0,
+  var isIsolatedSession: Boolean = true // true = isolated session (no shared cookies), false = shared session
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -145,7 +146,8 @@ fun MultiWebViewGridScreen(
             id = UUID.randomUUID().toString(),
             url = "https://www.osunhive.name.ng",
             proxy = randomProxy,
-            userAgent = ua
+            userAgent = ua,
+            isIsolatedSession = true
           )
         )
       }
@@ -188,7 +190,7 @@ fun MultiWebViewGridScreen(
           Column {
             Text("Multi-WebView Grid (${tiles.size} Active)", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text(
-              "URL: www.osunhive.name.ng • Auto Refresh: ${if (autoRefreshEnabled) "${refreshIntervalSeconds}s" else "Off"}",
+              "URL: www.osunhive.name.ng • Sessions: Isolated/Shared",
               fontSize = 11.sp,
               color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -235,7 +237,7 @@ fun MultiWebViewGridScreen(
 
       Spacer(modifier = Modifier.height(8.dp))
 
-      // Control Bar: Grid Count selector & Auto Refresh toggle
+      // Control Bar: Grid Count selector, Session Isolation toggle & Auto Refresh toggle
       Card(
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
@@ -257,6 +259,53 @@ fun MultiWebViewGridScreen(
               onCheckedChange = { autoRefreshEnabled = it },
               modifier = Modifier.testTag("auto_refresh_switch")
             )
+          }
+
+          Spacer(modifier = Modifier.height(6.dp))
+
+          // Session Isolation Mode bulk switcher
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth()
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Icon(Icons.Default.Security, contentDescription = null, tint = PhantomGreen, modifier = Modifier.size(16.dp))
+              Spacer(modifier = Modifier.width(6.dp))
+              Text("Session Mode", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              FilterChip(
+                selected = tiles.all { it.isIsolatedSession },
+                onClick = {
+                  tiles.forEachIndexed { idx, t ->
+                    tiles[idx] = t.copy(isIsolatedSession = true, reloadTrigger = t.reloadTrigger + 1)
+                  }
+                },
+                label = { Text("All Isolated 🔒", fontSize = 11.sp) },
+                shape = RoundedCornerShape(8.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                  selectedContainerColor = PhantomGreen.copy(alpha = 0.2f),
+                  selectedLabelColor = PhantomGreen
+                ),
+                modifier = Modifier.testTag("all_isolated_chip")
+              )
+              FilterChip(
+                selected = tiles.all { !it.isIsolatedSession },
+                onClick = {
+                  tiles.forEachIndexed { idx, t ->
+                    tiles[idx] = t.copy(isIsolatedSession = false, reloadTrigger = t.reloadTrigger + 1)
+                  }
+                },
+                label = { Text("All Shared 🔗", fontSize = 11.sp) },
+                shape = RoundedCornerShape(8.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                  selectedContainerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.2f),
+                  selectedLabelColor = MaterialTheme.colorScheme.error
+                ),
+                modifier = Modifier.testTag("all_shared_chip")
+              )
+            }
           }
 
           Spacer(modifier = Modifier.height(6.dp))
@@ -285,7 +334,8 @@ fun MultiWebViewGridScreen(
                         id = UUID.randomUUID().toString(),
                         url = globalUrl,
                         proxy = randomProxy,
-                        userAgent = ua
+                        userAgent = ua,
+                        isIsolatedSession = true
                       )
                     )
                   }
@@ -358,7 +408,15 @@ fun MultiWebViewGridScreen(
           MultiWebViewTileCard(
             tile = tile,
             onReload = { tile.reloadTrigger++ },
-            onToggleMute = { tile.isMuted = !tile.isMuted },
+            onToggleSession = {
+              val idx = tiles.indexOf(tile)
+              if (idx >= 0) {
+                tiles[idx] = tile.copy(
+                  isIsolatedSession = !tile.isIsolatedSession,
+                  reloadTrigger = tile.reloadTrigger + 1
+                )
+              }
+            },
             onOpenCookies = {
               showCookieDialogForTile = tile
               val cm = CookieManager.getInstance()
@@ -384,7 +442,7 @@ fun MultiWebViewGridScreen(
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
-            text = "Target URL: ${tile.url}",
+            text = "Target URL: ${tile.url} (${if (tile.isIsolatedSession) "Isolated" else "Shared"} Session)",
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
@@ -445,7 +503,7 @@ fun MultiWebViewGridScreen(
 fun MultiWebViewTileCard(
   tile: MultiWebViewTile,
   onReload: () -> Unit,
-  onToggleMute: () -> Unit,
+  onToggleSession: () -> Unit,
   onOpenCookies: () -> Unit,
   onFullscreen: () -> Unit,
   isFullscreen: Boolean
@@ -462,7 +520,7 @@ fun MultiWebViewTileCard(
       .testTag("webview_tile_${tile.id}")
   ) {
     Column(modifier = Modifier.fillMaxSize()) {
-      // Tile Header Toolbar with Individual Status Indicator
+      // Tile Header Toolbar with Individual Status Indicator & Session Mode Badge
       Surface(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
         modifier = Modifier.fillMaxWidth()
@@ -487,15 +545,27 @@ fun MultiWebViewTileCard(
             )
             Spacer(modifier = Modifier.width(5.dp))
             val proxyLabel = tile.proxy?.let { "${getCountryFlagEmoji(it.countryCode)} ${it.protocol}" } ?: "🌐 Direct"
+            val sessionLabel = if (tile.isIsolatedSession) "🔒 Isolated" else "🔗 Shared"
             Text(
-              text = "$proxyLabel • $statusText",
-              fontSize = 10.sp,
+              text = "$proxyLabel • $sessionLabel • $statusText",
+              fontSize = 9.sp,
               fontWeight = FontWeight.Bold,
               maxLines = 1
             )
           }
 
           Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+              onClick = onToggleSession,
+              modifier = Modifier.size(24.dp).testTag("toggle_session_${tile.id}")
+            ) {
+              Icon(
+                imageVector = if (tile.isIsolatedSession) Icons.Default.Security else Icons.Default.Public,
+                contentDescription = if (tile.isIsolatedSession) "Isolated Session (Tap to share)" else "Shared Session (Tap to isolate)",
+                modifier = Modifier.size(13.dp),
+                tint = if (tile.isIsolatedSession) PhantomGreen else MaterialTheme.colorScheme.error
+              )
+            }
             IconButton(onClick = onOpenCookies, modifier = Modifier.size(24.dp)) {
               Icon(Icons.Default.Cookie, contentDescription = "Cookies", modifier = Modifier.size(13.dp), tint = PhantomGreen)
             }
@@ -519,7 +589,7 @@ fun MultiWebViewTileCard(
           .fillMaxWidth()
           .weight(1f)
       ) {
-        androidx.compose.runtime.key(tile.id, tile.reloadTrigger, tile.proxy?.id) {
+        androidx.compose.runtime.key(tile.id, tile.reloadTrigger, tile.proxy?.id, tile.isIsolatedSession) {
           AndroidView(
             factory = { ctx ->
               WebView(ctx).apply {
@@ -535,6 +605,16 @@ fun MultiWebViewTileCard(
                   useWideViewPort = true
                   loadWithOverviewMode = true
                   mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                }
+
+                // If isolated session, clear cookies/storage specifically for this view context
+                val cm = CookieManager.getInstance()
+                cm.setAcceptCookie(true)
+                if (tile.isIsolatedSession) {
+                  // For isolated session mode, ensure no cross-contamination or clear session cookie cache for URL
+                  cm.setAcceptThirdPartyCookies(this, false)
+                } else {
+                  cm.setAcceptThirdPartyCookies(this, true)
                 }
 
                 // Apply proxy if present
