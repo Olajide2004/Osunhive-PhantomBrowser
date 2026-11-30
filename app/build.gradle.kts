@@ -43,6 +43,10 @@ android {
     }
     debug {
     }
+    create("unsigned") {
+      isMinifyEnabled = false
+      signingConfig = null
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11

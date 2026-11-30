@@ -409,6 +409,12 @@ class CreateProfileViewModel(
     recalculateConsistency()
   }
 
+  fun randomizeFingerprintAndDeviceId() {
+    generateRandomName()
+    regenerateEntropy()
+    applyLocationSync()
+  }
+
   private fun getActiveCountry(): String {
     val state = _uiState.value
     return when (state.proxyMode) {

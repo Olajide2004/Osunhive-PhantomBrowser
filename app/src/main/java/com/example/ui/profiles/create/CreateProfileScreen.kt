@@ -543,6 +543,21 @@ fun CreateProfileScreen(
               }
             }
 
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedButton(
+              onClick = { viewModel.randomizeFingerprintAndDeviceId() },
+              shape = RoundedCornerShape(10.dp),
+              border = BorderStroke(1.dp, PhantomGreen),
+              colors = ButtonDefaults.outlinedButtonColors(contentColor = PhantomGreen),
+              modifier = Modifier
+                .fillMaxWidth()
+                .testTag("randomize_fingerprint_device_id_button")
+            ) {
+              Icon(Icons.Default.Casino, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(modifier = Modifier.width(6.dp))
+              Text("Randomize Fingerprint & Device ID", fontWeight = FontWeight.Bold)
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             // Workspace Folder
